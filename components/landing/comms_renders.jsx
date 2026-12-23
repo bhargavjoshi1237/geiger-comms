@@ -368,7 +368,7 @@ export function CopilotRender() {
 
 const SLA_ROWS = [
   { name: "Maya Chen", subject: "Refund for duplicate charge", tone: "ok", label: "First response in 2h" },
-  { name: "Tomas Ruiz", subject: "Mobile app keeps logging me out", tone: "amber", label: "Next response in 12m" },
+  { name: "Tomas Ruiz", subject: "Mobile app keeps logging me out", tone: "amber", label: "First response in 12m" },
   { name: "Amara Okafor", subject: "Invoice PDF missing VAT number", tone: "red", label: "Resolution overdue 15m" },
   { name: "Diego Alvarez", subject: "Template approval question", tone: "paused", label: "SLA paused" },
 ];

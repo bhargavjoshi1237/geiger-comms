@@ -1,4 +1,4 @@
-import { ChevronRight, Home, Mail, MessageCircle, MessageSquare, Newspaper, Search, SendHorizontal, Share2, Slack, Smartphone, Ticket, BookOpen, X } from "lucide-react";
+import { ChevronRight, Home, Mail, MessageCircle, MessageSquare, Search, SendHorizontal, Share2, Slack, Smartphone, Ticket, BookOpen, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar, Bar, Dot, LINE, Window } from "@/components/landing/kit/mock_kit";
 import styles from "@/components/landing/kit/product_pages.module.css";
@@ -9,13 +9,12 @@ const TABS = [
   { icon: Home, label: "Home" },
   { icon: MessageCircle, label: "Messages" },
   { icon: BookOpen, label: "Help" },
-  { icon: Newspaper, label: "News" },
   { icon: Ticket, label: "Tickets" },
 ];
 
 function WidgetTabs({ active = "Home" }) {
   return (
-    <div className={cn("grid grid-cols-5 border-t px-2 pt-2 pb-2.5", LINE)}>
+    <div className={cn("grid grid-cols-4 border-t px-2 pt-2 pb-2.5", LINE)}>
       {TABS.map(({ icon: Icon, label }) => (
         <span key={label} className={cn("flex flex-col items-center gap-1 text-[10.5px]", label === active ? "text-foreground" : "text-muted-foreground")}>
           <Icon className="size-4" strokeWidth={label === active ? 2.2 : 1.75} />

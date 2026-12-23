@@ -135,8 +135,8 @@ export default function CommsLandingPage() {
         lead="Add one snippet and customers can message you from any page. They see who they're talking to, start on the right topic and find answers in your help articles."
       >
         <Stage
-          title="Home, Messages, Help, News and Tickets in one launcher"
-          body="Home greets visitors and shows their latest conversation. Help, News and Tickets appear as soon as you have articles, posts or tickets to show."
+          title="Home, Messages, Help and Tickets in one launcher"
+          body="Home greets visitors and shows their latest conversation. Help and Tickets appear as soon as you have articles or tickets to show."
         >
           <Fit width={1000} height={620}>
             <MessengerStage />
@@ -158,7 +158,7 @@ export default function CommsLandingPage() {
               <RatingRender />
             </Fit>
           </FeatureCell>
-          <FeatureCell title="Email replies today, more channels on the way" body="Replies can go out by email as well as in the Messenger. WhatsApp, SMS, social and Slack are next, and you can already save their settings.">
+          <FeatureCell title="Email replies today, more channels on the way" body="Connect an email channel and your replies in its conversations go out by email. WhatsApp, SMS, social and Slack are next, and you can already save their settings.">
             <Fit width={440} height={330}>
               <ChannelsRender />
             </Fit>
@@ -222,7 +222,7 @@ export default function CommsLandingPage() {
               <RoutingRender />
             </Fit>
           </FeatureCell>
-          <FeatureCell title="Hold the line on response times" body="SLA policies time first response, next response and resolution inside your business hours, and warn the team before a deadline slips.">
+          <FeatureCell title="Hold the line on response times" body="SLA policies time first response and resolution inside your business hours, and the countdown turns amber before a deadline slips.">
             <Fit width={460} height={300}>
               <SlaRender />
             </Fit>
@@ -243,11 +243,11 @@ export default function CommsLandingPage() {
       <AreaSection
         id="knowledge"
         title="Answers customers can find themselves"
-        lead="Write help articles with an AI writing assistant, translate them into 31 locales and publish them to the Help tab of your Messenger."
+        lead="Write help articles with an AI writing assistant and publish them to the Help tab of your Messenger. Keep translations in up to 31 locales beside each original."
       >
         <Stage
           title="Articles that know when a translation falls behind"
-          body="Each translation shows whether it's published, missing or out of date with the original, so nobody follows stale instructions. Publish changes when they're ready."
+          body="Each translation shows whether it's published, missing or out of date with the original, so your team knows what to update. Customers read the original language in the Messenger today."
         >
           <Fit width={1000} height={600}>
             <ArticleStage />
