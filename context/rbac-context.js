@@ -19,6 +19,7 @@ import {
   ensureSystemRoles,
   listRoles,
   listUserGrants,
+  rolesNeedSeeding,
 } from "@/lib/supabase/rbac";
 import {
   usePaintFromShellCache,
@@ -115,14 +116,15 @@ export function RbacProvider({ children }) {
       listUserGrants(projectId, uid),
     ]);
 
-    // Nobody should meet a strict UI with no grant. When this project holds none
-    // for them, seed its roles from the catalog and let the RPC decide whether
-    // they earn one — it re-checks org membership in the database and refuses to
-    // revive a grant somebody revoked. Only runs on the empty case, so the
-    // steady-state load stays two reads.
-    if (grantRows && grantRows.length === 0) {
-      const seeded = await ensureSystemRoles(projectId, uid);
+    // Roles another Geiger app created carry no Comms permissions until they are seeded here, once per project.
+    if (roleRows && rolesNeedSeeding(roleRows)) {
+      const seeded = await ensureSystemRoles(projectId);
       if (seeded?.length) roleRows = seeded;
+    }
+
+    // Nobody should meet a strict UI with no grant: the RPC decides whether they earn one, re-checking org membership and
+    // never reviving a revoked grant. Only runs on the empty case, so the steady-state load stays two reads.
+    if (grantRows && grantRows.length === 0) {
       const fallback = (roleRows || []).find((r) => r.key === "member") || null;
       if (await ensureMembership(projectId, fallback?.id ?? null)) {
         grantRows = (await listUserGrants(projectId, uid)) ?? grantRows;

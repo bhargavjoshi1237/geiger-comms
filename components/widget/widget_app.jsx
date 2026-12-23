@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { LogoLoading } from "@geiger/ui/logo-loading";
+import { formatBackAt, normalizePresence } from "@/lib/widget/presence";
 import { createBridge } from "./bridge";
 import { bootWidgetSession, createWidgetApi } from "./api_client";
 import { createRealtime } from "./realtime";
@@ -40,6 +41,7 @@ const FALLBACK_POLL_MS = 30_000; // re-sync cadence while realtime is unavailabl
 const RESYNC_MIN_GAP_MS = 3_000;
 const LIST_DEBOUNCE_MS = 400;
 const MAX_PENDING = 20;
+const MAX_TIMER_MS = 2_147_483_647; // setTimeout's ceiling, about 24 days
 const EMPTY_CONTENT = { help: null, news: null, tickets: null };
 const CORE_SPACES = new Set(["home", "messages"]);
 
@@ -66,7 +68,6 @@ export function normalizeConfig(raw) {
     name: pickText(a.name, c.name) || "Support",
     greeting: pickText(a.greeting, c.greeting) || "Hi there. How can we help?",
     officeHoursNote: pickText(a.officeHoursNote, c.officeHoursNote),
-    backAt: pickText(a.backAt, c.backAt),
     logoUrl: /^https:\/\//i.test(logo) ? logo : "",
     // The launcher colour doubles as the panel accent: the visitor's bubbles, primary buttons and badges.
     accent: HEX_RE.test(a.launcherColor || "") ? a.launcherColor : "",
@@ -74,7 +75,6 @@ export function normalizeConfig(raw) {
     assistantName: pickText(assistant.name, c.assistantName),
     assistantTagline: pickText(assistant.tagline, c.assistantTagline),
     team: Array.isArray(c.team) ? c.team.filter((p) => isObject(p) && pickText(p.name)).slice(0, 3) : [],
-    teamOnline: typeof c.teamOnline === "boolean" ? c.teamOnline : null,
     showAvatars: a.showAvatars !== false,
     spaces: isObject(c.spaces) ? c.spaces : {},
   };
@@ -144,8 +144,10 @@ export function WidgetApp() {
   const [phase, setPhase] = useState("waiting"); // waiting | booting | ready | error
   const [bootError, setBootError] = useState("");
   const [retryable, setRetryable] = useState(false);
-  const [config, setConfig] = useState(() => normalizeConfig(null));
+  const [baseConfig, setConfig] = useState(() => normalizeConfig(null));
+  const [presence, setPresence] = useState(() => normalizePresence(null));
   const [contact, setContact] = useState(null);
+  const [knownEmail, setKnownEmail] = useState(""); // an anonymous visitor's address, from the host page or typed before; never an identity
   const [route, setRoute] = useState(HOME_ROUTE);
   const [epoch, setEpoch] = useState(0); // bumps on every successful boot so spaces re-fetch
   const [sessionTrouble, setSessionTrouble] = useState(false);
@@ -179,6 +181,8 @@ export function WidgetApp() {
   const liveRef = useRef("off");
   const lastResyncRef = useRef(0);
   const lastUnreadSentRef = useRef(null);
+  const visitorIdRef = useRef(null);
+  const returningSentRef = useRef(false); // the loader already knows this browser has conversations
   // Latest callbacks for long-lived listeners (bridge, timers, realtime, API client).
   const handlersRef = useRef({});
 
@@ -192,6 +196,20 @@ export function WidgetApp() {
     return () => observer.disconnect();
   }, []);
 
+  const config = useMemo(
+    () => ({ ...baseConfig, teamOnline: presence.teamOnline, backAt: formatBackAt(presence.backAt) }),
+    [baseConfig, presence],
+  );
+
+  // The team is back at backAt, so the away state ends on time even while the panel just sits open.
+  useEffect(() => {
+    if (!presence.backAt) return undefined;
+    const wait = Math.max(0, Date.parse(presence.backAt) - Date.now());
+    if (wait > MAX_TIMER_MS) return undefined;
+    const timer = setTimeout(() => setPresence({ teamOnline: true, backAt: null }), wait);
+    return () => clearTimeout(timer);
+  }, [presence.backAt]);
+
   const postToHost = useCallback((type, payload) => bridgeRef.current?.send(type, payload), []);
   const getApi = useCallback(() => apiRef.current, []);
 
@@ -203,7 +221,9 @@ export function WidgetApp() {
   // Every token pair (boot, and the API client's proactive refresh) lands here; realtime re-auths in place (spec §4.1).
   const applyTokens = useCallback((tokens) => {
     if (!isObject(tokens) || typeof tokens.sessionToken !== "string") return;
-    tokensRef.current = { ...(tokensRef.current || {}), ...tokens };
+    const { presence: nextPresence, ...pair } = tokens;
+    if (nextPresence) setPresence(normalizePresence(nextPresence));
+    tokensRef.current = { ...(tokensRef.current || {}), ...pair };
     failuresRef.current = 0;
     realtimeRef.current?.setToken(tokensRef.current.realtimeToken ?? null);
   }, []);
@@ -228,6 +248,9 @@ export function WidgetApp() {
 
   const resetView = useCallback(() => {
     setContact(null);
+    setKnownEmail("");
+    visitorIdRef.current = null;
+    returningSentRef.current = false;
     setRoute(HOME_ROUTE);
     setConvos({ rows: null, failed: false });
     unreadRef.current = {};
@@ -280,8 +303,11 @@ export function WidgetApp() {
           onEvent: (event) => postToHost("event", { name: event?.name, meta: event?.meta ?? null }),
         });
         setConfig(normalizeConfig(session.config));
+        setPresence(normalizePresence(session.config));
         setContact(session.contact ?? null);
-        postToHost("visitor", { visitorId: session.visitorId ?? null });
+        setKnownEmail(pickText(payload.email, session.visitorEmail));
+        visitorIdRef.current = session.visitorId ?? null;
+        postToHost("visitor", { visitorId: visitorIdRef.current });
         setSessionTrouble(false);
         setEpoch((n) => n + 1);
         setPhase("ready");
@@ -379,6 +405,11 @@ export function WidgetApp() {
       unreadPrimedRef.current = true;
       setConvos({ rows: list, failed: false });
       commitUnread(next);
+      // From now on the loader starts the Messenger in the background on this browser, so replies show on the launcher.
+      if (list.length && !returningSentRef.current) {
+        returningSentRef.current = true;
+        postToHost("visitor", { visitorId: visitorIdRef.current, returning: true });
+      }
       // The loader is size-capped, so it gets the pill's words ready-made: "Maya" replied, beside an "MR" disc.
       if (grew) {
         const author = grew.agentName || "";
@@ -465,7 +496,9 @@ export function WidgetApp() {
   // Widget → host `userEmailSupplied` (spec §8), fired when the visitor gives us their email.
   const onEmailSupplied = useCallback(
     (email) => {
-      if (typeof email === "string" && email) postToHost("userEmailSupplied", { email });
+      if (typeof email !== "string" || !email) return;
+      setKnownEmail(email);
+      postToHost("userEmailSupplied", { email });
     },
     [postToHost],
   );
@@ -487,6 +520,10 @@ export function WidgetApp() {
         }
         case "update": {
           const prev = lastBootRef.current;
+          if (prev && payload.email && payload.email !== prev.email) {
+            lastBootRef.current = { ...prev, email: payload.email };
+            setKnownEmail(payload.email);
+          }
           if (!payload.hasJwt || !prev || (prev.jwt || null) === payload.jwt) break;
           switchIdentity({ ...prev, jwt: payload.jwt, email: payload.email ?? prev.email });
           break;
@@ -701,15 +738,16 @@ export function WidgetApp() {
   }
 
   const reconnecting = browserOffline || sessionTrouble || (liveStatus === "down" && hadLive);
-  // Team away: the panel opens on the "leave a message" screen instead of home.
-  const away = config.teamOnline === false && viewRoute.space === "home";
-  const activeTab = away ? null : tabForRoute(viewRoute);
+  // Team away: a visitor with no conversations opens on "leave a message"; one who has some keeps Home, where theirs are listed.
+  const away = config.teamOnline === false && viewRoute.space === "home" && !convos.rows?.length;
+  const activeTab = tabForRoute(viewRoute);
   const tabs = TABS.filter((t) => tabVisible(config, content, t.id));
 
   const spaceProps = {
     getApi,
     config,
     contact,
+    knownEmail,
     route: viewRoute,
     navigate: setRoute,
     postToHost,
@@ -739,9 +777,14 @@ export function WidgetApp() {
             getApi={getApi}
             config={config}
             contact={contact}
+            knownEmail={knownEmail}
             onAsk={config.assistantName ? () => setRoute({ space: "ask" }) : null}
             onHelp={tabVisible(config, content, "help") ? () => setRoute({ space: "help" }) : null}
             onClose={() => postToHost("close")}
+            onSent={(conversation) => {
+              reloadConversations();
+              setRoute({ space: "messages", conversationId: conversation.id });
+            }}
             onEmailSupplied={onEmailSupplied}
           />
         ) : viewRoute.space === "ask" ? (

@@ -142,12 +142,7 @@ export function HomeSpace({
               data-unread={recentUnread > 0}
               onClick={() => navigate({ space: "messages", conversationId: recent.id })}
             >
-              <Avatar
-                name={recent.agentName || recent.subject || brand}
-                size="lg"
-                showStatus={Boolean(recent.agentName) && recent.state !== "closed"}
-                online={config?.teamOnline === true}
-              />
+              <Avatar name={recent.agentName || recent.subject || brand} size="lg" />
               <span className="gc-recent__body">
                 <span className="gc-recent__top">
                   <span className="gc-recent__name">{recentName}</span>

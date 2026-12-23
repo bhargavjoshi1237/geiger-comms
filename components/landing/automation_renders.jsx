@@ -86,7 +86,6 @@ export function WorkflowCanvasStage() {
           {[
             ["Policy", "VIP urgent"],
             ["First response", "30m"],
-            ["Next response", "1h"],
             ["Resolution", "8h"],
             ["Hours", "US support hours"],
           ].map(([label, value]) => (

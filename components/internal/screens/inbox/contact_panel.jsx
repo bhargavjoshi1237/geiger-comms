@@ -119,6 +119,11 @@ export function ContactDetails({
               {conversation.contactEmail}
             </a>
           ) : null}
+          {conversation.emailUnverified ? (
+            <p className="truncate text-xs text-text-tertiary" title="The visitor typed this address in the Messenger. It doesn't prove who they are.">
+              Email not verified
+            </p>
+          ) : null}
         </div>
         {profileHref ? (
           <Button asChild variant="ghost" size="icon-sm" className="size-7 shrink-0">

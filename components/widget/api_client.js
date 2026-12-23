@@ -29,7 +29,7 @@ async function readBody(res) {
 }
 
 // POST /session. parentOrigin is the host origin the bridge verified (bridge.verifiedParentOrigin()); the server checks it
-// against the app's allowlist. Resolves { sessionToken, realtimeToken, expiresIn, realtimeExpiresIn, contact, visitorId, config }.
+// against the app's allowlist. Resolves { sessionToken, realtimeToken, expiresIn, realtimeExpiresIn, contact, visitorId, visitorEmail, config }.
 export async function bootWidgetSession({ appId, jwt, anonymousId, parentOrigin } = {}) {
   const res = await fetch(`${BASE}/api/widget/session`, {
     method: "POST",
@@ -112,7 +112,7 @@ export function createWidgetApi({ getTokens, onTokensRefreshed, onRequestReboot,
   }
 
   // New tokens from the still-valid session; shared so concurrent callers trigger exactly one refresh.
-  // Resolves { sessionToken, realtimeToken, expiresIn, realtimeExpiresIn }; onTokensRefreshed must swap both tokens in.
+  // Resolves { sessionToken, realtimeToken, expiresIn, realtimeExpiresIn, presence }; onTokensRefreshed must swap both tokens in.
   function refresh() {
     if (!current()) return Promise.reject(new ApiError(0, "session_replaced"));
     if (!refreshing) {
@@ -190,8 +190,12 @@ export function createWidgetApi({ getTokens, onTokensRefreshed, onRequestReboot,
       return request(`/conversations/${encodeURIComponent(conversationId)}/messages`, json({ body: text, attachments }));
     },
 
-    createConversation(subject, aboutKind, aboutOrderId, aboutLabel) {
-      return request("/conversations", json({ subject, aboutKind, aboutOrderId, aboutLabel })).then((b) => b.conversation);
+    // The conversation and its first message in one call, both or neither. Repeating it with the same id and messageId is safe.
+    startConversation({ id, messageId, subject, message, attachments = [], email = "", aboutKind, aboutOrderId, aboutLabel }) {
+      return request(
+        "/conversations",
+        json({ id, messageId, subject, firstMessage: message, attachments, email, aboutKind, aboutOrderId, aboutLabel }),
+      ).then((b) => b.conversation);
     },
 
     markRead(conversationId) {
@@ -229,11 +233,6 @@ export function createWidgetApi({ getTokens, onTokensRefreshed, onRequestReboot,
     ask(query) {
       emit("ask:submitted", { query });
       return request("/ask", json({ query })).then((b) => b.answer);
-    },
-
-    // The customer's email so a teammate can reply by email when the team is offline.
-    leaveMessage(email, message) {
-      return request("/leads", json({ email, message }));
     },
 
     quickActions() {

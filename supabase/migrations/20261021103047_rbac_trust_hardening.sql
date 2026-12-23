@@ -13,10 +13,9 @@
 --   comms.rbac_role_for_member(uuid, uuid)    from 20260825112725_rbac_team_management
 --   comms.rbac_ensure_membership(uuid, uuid)  from 20260825112725_rbac_team_management
 --   comms.can_access_project(uuid)            from 20260821182908_adopt_rbac
---   the comms write policy on public.roles    roles_write, from 20260821182908_adopt_rbac
 -- Owns (new):
 --   comms.is_project_owner(uuid)  creator, verified org owner, or holder of a "*" grant
---   comms_roles_write on public.roles
+--   comms_roles_write on public.roles, only on a database where geiger-dash has not created it
 --
 -- Depends on (owned elsewhere):
 --   comms.rbac_allows(), comms.role_grants  20260821182908_adopt_rbac
@@ -36,12 +35,10 @@
 --     it closes to every signed-in user and stays reachable to service_role only.
 --   * comms.sync_project_team (owned by 20261021103419_team_invite_claim) resolves
 --     roles through rbac_role_for_member, so roster syncs follow the same rules.
---   * public.roles writes from comms need an Owner, or comms.role.manage for a role
---     without "*". roles_write (for all, using true) was the shared catch-all that
---     assets, campaign, content and events adoptions also created. Dropping it removes
---     the open write path for every product: their role writes must now pass this
---     policy or content's roles_workspace_write, plus the grey and events restrictive
---     guards that already apply.
+--   * geiger-dash owns the write policies on public.roles since its 20261024195500: it
+--     dropped the shared roles_write catch-all and created the live comms_roles_write.
+--     An existing comms_roles_write is therefore left exactly as it is. Only a database
+--     without one gets the policy below (Owner, or comms.role.manage for a role without "*").
 --   * Existing grants are untouched.
 --
 -- rbac_role_for_member is now executable only by service_role; the SECURITY DEFINER
@@ -313,24 +310,32 @@ $$;
 revoke all on function comms.is_project_owner(uuid) from public, anon;
 grant execute on function comms.is_project_owner(uuid) to authenticated, service_role;
 
--- Project-scoped role writes: Owners anything, comms.role.manage holders only roles without "*" (content's roles_workspace_write shape).
+-- Project-scoped role writes: Owners anything, comms.role.manage holders only roles without "*". Never replaces geiger-dash's live policy.
 drop policy if exists roles_write on public.roles;
-drop policy if exists comms_roles_write on public.roles;
-create policy comms_roles_write on public.roles for all to authenticated
-  using (
-    comms.can_access_project(project_id)
-    and (
-      comms.is_project_owner(project_id)
-      or (comms.rbac_allows('comms.role.manage', project_id) and not '*' = any (permissions))
-    )
-  )
-  with check (
-    comms.can_access_project(project_id)
-    and (
-      comms.is_project_owner(project_id)
-      or (comms.rbac_allows('comms.role.manage', project_id) and not '*' = any (permissions))
-    )
-  );
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+     where schemaname = 'public' and tablename = 'roles' and policyname = 'comms_roles_write'
+  ) then
+    create policy comms_roles_write on public.roles for all to authenticated
+      using (
+        comms.can_access_project(project_id)
+        and (
+          comms.is_project_owner(project_id)
+          or (comms.rbac_allows('comms.role.manage', project_id) and not '*' = any (permissions))
+        )
+      )
+      with check (
+        comms.can_access_project(project_id)
+        and (
+          comms.is_project_owner(project_id)
+          or (comms.rbac_allows('comms.role.manage', project_id) and not '*' = any (permissions))
+        )
+      );
+  end if;
+end;
+$$;
 
 -- @down
 
@@ -343,7 +348,18 @@ end;
 $$;
 
 -- roles_write (using true) is deliberately not recreated: comms role writes fail closed until a scoped policy returns.
-drop policy if exists comms_roles_write on public.roles;
+-- Only the policy this file created goes (it calls is_project_owner); geiger-dash's stays.
+do $$
+begin
+  if exists (
+    select 1 from pg_policies
+     where schemaname = 'public' and tablename = 'roles' and policyname = 'comms_roles_write'
+       and qual like '%is_project_owner%'
+  ) then
+    drop policy comms_roles_write on public.roles;
+  end if;
+end;
+$$;
 drop function if exists comms.is_project_owner(uuid);
 
 -- The previous bodies, verbatim from 20260821182908_adopt_rbac and 20260825112725_rbac_team_management.

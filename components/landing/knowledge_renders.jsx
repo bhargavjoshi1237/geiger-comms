@@ -1,4 +1,4 @@
-import { ArrowUpRight, BookOpen, ChevronRight, FileText, Home, Languages, MessageCircle, Newspaper, Search, Sparkles, Ticket, TrendingDown, TrendingUp, Minus } from "lucide-react";
+import { ArrowUpRight, BookOpen, ChevronRight, FileText, Home, Languages, MessageCircle, Search, Sparkles, Ticket, TrendingDown, TrendingUp, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Bar, Dot, LINE, Window } from "@/components/landing/kit/mock_kit";
 import styles from "@/components/landing/kit/product_pages.module.css";
@@ -156,7 +156,6 @@ const TABS = [
   [Home, "Home"],
   [MessageCircle, "Messages"],
   [BookOpen, "Help"],
-  [Newspaper, "News"],
   [Ticket, "Tickets"],
 ];
 
@@ -188,7 +187,7 @@ export function HelpTabRender() {
           Enable SSO (SAML/OIDC) <ArrowUpRight className="ml-auto size-3.5 text-muted-foreground" />
         </div>
       </div>
-      <div className={cn("grid grid-cols-5 border-t px-2 pt-2 pb-2.5", LINE)}>
+      <div className={cn("grid grid-cols-4 border-t px-2 pt-2 pb-2.5", LINE)}>
         {TABS.map(([Icon, label]) => (
           <span key={label} className={cn("flex flex-col items-center gap-1 text-[10.5px]", label === "Help" ? "text-foreground" : "text-muted-foreground")}>
             <Icon className="size-4" strokeWidth={label === "Help" ? 2.2 : 1.75} />

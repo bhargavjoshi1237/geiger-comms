@@ -70,7 +70,7 @@ export function NewConversationDialog({ open, onOpenChange, onCreate, channels =
         <DialogHeader>
           <DialogTitle>New conversation</DialogTitle>
           <DialogDescription>
-            Opens a thread on behalf of a contact. It appears in every inbox immediately.
+            Starts a thread with a contact. It appears in every inbox immediately.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
@@ -131,13 +131,13 @@ export function NewConversationDialog({ open, onOpenChange, onCreate, channels =
               </optgroup>
             </select>
           </Field>
-          <Field label="First message" htmlFor="nc-body" hint="Optional — sent as the customer.">
+          <Field label="First message" htmlFor="nc-body" hint="Optional — sent as you.">
             <Textarea
               id="nc-body"
               rows={3}
               value={draft.body}
               onChange={(e) => set("body")(e.target.value)}
-              placeholder="Hi — I noticed two identical charges…"
+              placeholder="Hi Maya — I'm following up on your refund…"
               className="resize-none"
             />
           </Field>

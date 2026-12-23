@@ -29,7 +29,7 @@ export function CopilotStage() {
           <span className="truncate font-medium">Mobile app keeps logging me out</span>
           <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:text-red-400">Urgent</span>
           <span className="ml-auto">
-            <SlaTimer tone="amber">Next response in 12m</SlaTimer>
+            <SlaTimer tone="amber">First response in 12m</SlaTimer>
           </span>
         </div>
         <div className="flex flex-col gap-4 px-5 py-5">

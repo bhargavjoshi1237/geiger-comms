@@ -2,8 +2,9 @@
 --
 -- Owns conversations.merged_into_id and comms.merge_conversations(): merging a duplicate closes it, links it to the
 -- conversation it was merged into, and leaves an internal note in both threads. Messages, tags and ticket links stay
--- where they are (Intercom parity). Security invoker, so project-scoped RLS decides which conversations a caller may merge.
--- Depends on: comms.rbac_allows() (20260821182908_adopt_rbac); comms.conversations, messages, teammates (earlier comms/inbox migrations).
+-- where they are (Intercom parity). Security definer, because signed-in users can't write comms.messages directly
+-- (20261222210219_post_message_guard); the function itself checks project access and comms.conversation.close.
+-- Depends on: comms.rbac_allows(), comms.can_access_project() (20260821182908_adopt_rbac); comms.conversations, messages, teammates (earlier comms/inbox migrations).
 
 -- @up
 
@@ -18,6 +19,7 @@ create or replace function comms.merge_conversations(p_source uuid, p_target uui
 returns comms.conversations
 language plpgsql
 volatile
+security definer
 set search_path = ''
 as $$
 declare
@@ -28,6 +30,14 @@ declare
 begin
   if p_source is null or p_target is null or p_source = p_target then
     raise exception 'invalid_merge';
+  end if;
+
+  -- Before any lock: someone outside the project learns nothing, not even that the conversation exists.
+  if exists (
+    select 1 from comms.conversations c
+    where c.id in (p_source, p_target) and comms.can_access_project(c.project_id) is not true
+  ) then
+    raise exception 'conversation_not_found';
   end if;
 
   -- Lock both rows in id order so two opposite merges can't deadlock.
