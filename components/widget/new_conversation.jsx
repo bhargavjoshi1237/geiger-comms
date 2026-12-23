@@ -3,6 +3,7 @@
 // Start a conversation: topic chips, an order picker (only with orders), the message and up to five files; hands the new conversation back to open.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isEmail } from "@/lib/widget/start_request";
 import { ATTACH_ACCEPT } from "./composer";
 import { stripMetadata } from "./image";
 import {
@@ -44,16 +45,39 @@ export function splitSubject(subject) {
   return { topic: "", title: text };
 }
 
-export function NewConversationView({ getApi, config, initialKind, initialDraft, onBack, onClose, onSent }) {
+// Ids for one start attempt: resending the same content reuses them, so a lost answer never makes a second conversation.
+export function useAttemptIds() {
+  const ref = useRef({ key: null });
+  return (content) => {
+    const key = JSON.stringify(content);
+    if (ref.current.key !== key) ref.current = { key, id: crypto.randomUUID(), messageId: crypto.randomUUID() };
+    return { id: ref.current.id, messageId: ref.current.messageId };
+  };
+}
+
+export function NewConversationView({
+  getApi,
+  config,
+  contact,
+  knownEmail,
+  initialKind,
+  initialDraft,
+  onBack,
+  onClose,
+  onSent,
+  onEmailSupplied,
+}) {
   const [kind, setKind] = useState(initialKind || "other");
   const [orders, setOrders] = useState(null);
   const [orderId, setOrderId] = useState(null);
   const [body, setBody] = useState(initialDraft || "");
+  const [email, setEmail] = useState(knownEmail || "");
   const [files, setFiles] = useState([]); // { key, name, size, contentType, status: "uploading" | "done", result }
   const [dragOver, setDragOver] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef(null);
+  const attemptIds = useAttemptIds();
 
   const assistant = config?.assistantName || "";
   const team = config?.team ?? [];
@@ -118,20 +142,19 @@ export function NewConversationView({ getApi, config, initialKind, initialDraft,
     const trimmed = body.trim();
     const api = getApi();
     if (!trimmed || sending || uploading || !api) return;
+    // A signed-in customer is already known; only an anonymous visitor is asked.
+    const address = contact ? "" : email.trim();
+    if (address && !isEmail(address)) {
+      setError("That email address doesn't look right.");
+      return;
+    }
     setSending(true);
     setError("");
     const order = needsOrder ? orders?.find((o) => o.id === orderId) : null;
     try {
       const label = CATEGORIES.find((c) => c.id === topic)?.label || "Conversation";
       const subject = topic === "other" ? trimmed.slice(0, 80) : `${label}: ${trimmed.slice(0, 60)}`;
-      const conversation = await api.createConversation(
-        subject,
-        topic,
-        order ? order.id : null,
-        order ? `#${order.reference} · ${order.title}` : null,
-      );
-      if (!conversation?.id) throw new Error("create_failed");
-      // The send route accepts back exactly what /upload returned for this session.
+      // The server accepts back exactly what /upload returned for this session.
       const attachments = files
         .filter((f) => f.status === "done")
         .map(({ result: r, name, size, contentType }) => ({
@@ -140,7 +163,18 @@ export function NewConversationView({ getApi, config, initialKind, initialDraft,
           size: r.size ?? size,
           contentType: r.contentType ?? contentType,
         }));
-      await api.sendMessage(conversation.id, trimmed, attachments);
+      const start = {
+        subject,
+        message: trimmed,
+        attachments,
+        email: address,
+        aboutKind: topic,
+        aboutOrderId: order ? order.id : null,
+        aboutLabel: order ? `#${order.reference} · ${order.title}` : null,
+      };
+      const conversation = await api.startConversation({ ...start, ...attemptIds(start) });
+      if (!conversation?.id) throw new Error("create_failed");
+      if (address) onEmailSupplied?.(address);
       onSent(conversation);
     } catch {
       setError("Couldn't send. Check your connection and try again.");
@@ -224,6 +258,25 @@ export function NewConversationView({ getApi, config, initialKind, initialDraft,
               {body.length} / {MAX_BODY}
             </span>
           </div>
+
+          {contact ? null : (
+            <div className="gc-field">
+              <label className="gc-label" htmlFor="gc-new-email">
+                Your email (optional)
+              </label>
+              <input
+                id="gc-new-email"
+                type="email"
+                autoComplete="email"
+                className="gc-input"
+                value={email}
+                maxLength={254}
+                placeholder="you@company.com"
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <span className="gc-fieldhint">So we can still reach you if you leave this page.</span>
+            </div>
+          )}
 
           <div
             className="gc-dropzone"

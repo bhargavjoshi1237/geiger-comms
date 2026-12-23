@@ -1,4 +1,4 @@
-// POST /api/widget/session — boot (spec §4). Body { appId, jwt?, anonymousId, parentOrigin? } → { sessionToken, realtimeToken, expiresIn, realtimeExpiresIn, contact, visitorId, config }.
+// POST /api/widget/session — boot (spec §4). Body { appId, jwt?, anonymousId, parentOrigin? } → { sessionToken, realtimeToken, expiresIn, realtimeExpiresIn, contact, visitorId, visitorEmail, config }.
 // parentOrigin is the host origin the iframe's bridge verified; it must be allowlisted (403 otherwise). A forged/expired/alg:none JWT answers 401.
 
 import { errorResponse, jsonResponse, readJsonBody } from "@/lib/widget/respond";

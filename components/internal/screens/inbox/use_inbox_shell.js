@@ -49,6 +49,7 @@ import { getContact } from "@/lib/supabase/customers";
 import { createTicket, getConversationTicket, linkTicket, updateTicket } from "@/lib/supabase/tickets";
 import { createMentions, listMentions, markMentionsRead } from "@/lib/supabase/mentions";
 import { subscribeTable } from "@/lib/supabase/realtime";
+import { clearConversationAlert } from "@/lib/notifications/client";
 import {
   contactLabel,
   defaultFilter,
@@ -361,6 +362,11 @@ export function useInboxShell({ preset = "all", startFilter }) {
     return () => {
       alive = false;
     };
+  }, [conversationId]);
+
+  // Opening a thread answers its bell alert; ones that arrive while it is open are cleared by the bell.
+  useEffect(() => {
+    void clearConversationAlert(conversationId);
   }, [conversationId]);
 
   // ---- refs so realtime handlers see current values without resubscribing ----------------
@@ -1092,8 +1098,9 @@ export function useInboxShell({ preset = "all", startFilter }) {
         const first = await createMessage({
           conversationId: id,
           body,
-          authorRole: "customer",
-          authorName: contact.name,
+          authorRole: "agent",
+          authorName: me?.name || "Agent",
+          authorId: me?.id ?? null,
         });
         if (!first) toast.error("Conversation created, but the first message didn't save.");
       }

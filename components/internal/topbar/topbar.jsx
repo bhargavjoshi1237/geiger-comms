@@ -2,16 +2,12 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Search,
-  Bell,
-  HelpCircle,
-} from "lucide-react";
+import { Search, HelpCircle } from "lucide-react";
 import { Button } from "@geiger/ui";
 import { Kbd, KbdGroup } from "@geiger/ui";
 import { SidebarTrigger } from "@geiger/ui";
 import { CommandPalette } from "@geiger/ui";
-import { NotificationsDropdown } from "./dialogue/notifications_dropdown";
+import { NotificationsBell } from "./dialogue/notifications_bell";
 import { ProfileDropdown } from "./dialogue/profile_dropdown";
 import { SupabaseActivityLine } from "./supabase_activity_line";
 import { workspaceNav } from "@/components/internal/sidebar/sidebar_nav";
@@ -100,11 +96,7 @@ export function Topbar() {
             <Button variant="ghost" size="icon-sm" className="w-8 h-8 rounded-full border border-transparent hover:bg-surface-hover hidden sm:flex items-center justify-center transition-colors text-muted-foreground hover:text-foreground">
               <HelpCircle className="w-[18px] h-[18px]" strokeWidth={2} />
             </Button>
-            <NotificationsDropdown>
-              <Button variant="ghost" size="icon-sm" className="w-8 h-8 rounded-full border border-transparent hover:bg-surface-hover hidden items-center justify-center transition-colors text-muted-foreground hover:text-foreground relative sm:flex">
-                <Bell className="w-[18px] h-[18px]" strokeWidth={2} />
-              </Button>
-            </NotificationsDropdown>
+            <NotificationsBell />
             <ProfileDropdown />
           </div>
         </div>

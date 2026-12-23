@@ -15,6 +15,7 @@ import {
   postMessage,
 } from "@/lib/widget/data";
 import { messageVm } from "@/lib/widget/viewmodels";
+import { notifyCustomerMessage } from "@/lib/notifications/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -79,7 +80,10 @@ export async function POST(request, { params }) {
   });
   if (sent.code === "not_found") return errorResponse(404, "not_found");
   if (!sent.message) return errorResponse(500, "write_failed");
-  // The reply's workflows (and the reopen it caused) run once the response is out.
-  after(() => runConversationAutomation(conversation.id));
+  // The reply's workflows (and the reopen it caused) run once the response is out, then the team hears about it.
+  after(async () => {
+    await runConversationAutomation(conversation.id);
+    await notifyCustomerMessage(conversation.id, sent.message);
+  });
   return jsonResponse({ message: messageVm(sent.message) }, 201);
 }

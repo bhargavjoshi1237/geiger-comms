@@ -111,6 +111,8 @@ function optimisticId() {
 export function MessagesSpace({
   getApi,
   config,
+  contact,
+  knownEmail,
   route,
   navigate,
   postToHost,
@@ -122,6 +124,7 @@ export function MessagesSpace({
   syncTick,
   sessionKey,
   onSeen,
+  onEmailSupplied,
   visible = true,
 }) {
   const close = () => postToHost?.("close");
@@ -131,6 +134,9 @@ export function MessagesSpace({
       <NewConversationView
         getApi={getApi}
         config={config}
+        contact={contact}
+        knownEmail={knownEmail}
+        onEmailSupplied={onEmailSupplied}
         initialKind={route.newAbout}
         initialDraft={route.draft}
         onBack={() => navigate({ space: "messages" })}
@@ -260,13 +266,7 @@ function ConversationsList({ conversations, failed, unreadMap, config, load, ope
                   {c.aiOnly ? (
                     <Avatar size="lg" ai />
                   ) : (
-                    <Avatar
-                      name={c.agentName || c.subject || config?.name}
-                      size="lg"
-                      muted={closed}
-                      showStatus={!closed && Boolean(c.agentName)}
-                      online={config?.teamOnline === true}
-                    />
+                    <Avatar name={c.agentName || c.subject || config?.name} size="lg" muted={closed} />
                   )}
                   <span className="gc-convo__body">
                     <span className="gc-convo__top">
@@ -466,10 +466,11 @@ function ThreadScreen({
   const lastAgent = [...state.messages].reverse().find((m) => authorKind(m.authorRole) === "agent");
   const name = aiThread ? assistant : conversation?.agentName || lastAgent?.authorName || config?.name || "Support";
   const subject = splitSubject(conversation?.subject).title;
-  const online = config?.teamOnline === true && !closed && !aiThread;
+  // Business Hours say when the team is back, not whether this teammate is online, so only the away side shows here.
+  const away = config?.teamOnline === false && !closed;
   const sub = aiThread
     ? "AI assistant"
-    : [online ? "Active now" : "", subject || (closed ? "" : config?.officeHoursNote || "The team will reply here")]
+    : [away ? (config.backAt ? `Back ${config.backAt}` : "Away") : "", subject || (closed ? "" : config?.officeHoursNote || "The team will reply here")]
         .filter(Boolean)
         .join(" · ");
   const lastAt = state.messages.length ? state.messages[state.messages.length - 1].createdAt : null;
@@ -498,7 +499,7 @@ function ThreadScreen({
           ) : null
         }
       >
-        <Avatar name={name} ai={aiThread} muted={closed} showStatus online={online} />
+        <Avatar name={name} ai={aiThread} muted={closed} />
         <span className="gc-bar__ident">
           <span className="gc-bar__name">
             <span className="gc-bar__nametext">{name}</span>

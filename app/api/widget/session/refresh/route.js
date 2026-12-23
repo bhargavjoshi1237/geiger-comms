@@ -1,4 +1,4 @@
-// POST /api/widget/session/refresh — new { sessionToken, realtimeToken, expiresIn, realtimeExpiresIn } from a still-valid session.
+// POST /api/widget/session/refresh — new { sessionToken, realtimeToken, expiresIn, realtimeExpiresIn, presence } from a still-valid session.
 // Call it before expiry; a revoked app, a dropped origin, a claimed/deleted identity or a session older than 24h answers 401.
 
 import { errorResponse, jsonResponse } from "@/lib/widget/respond";
