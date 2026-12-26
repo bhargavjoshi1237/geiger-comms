@@ -3,9 +3,13 @@
 // Help Center editor nav + sections (KB spec §10.3); each saves only its own patch, and website-only settings show in Preview (§10.1).
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   ArrowDown,
   ArrowUp,
+  Check,
+  Copy,
+  ExternalLink,
   Eye,
   FolderTree,
   Globe,
@@ -59,10 +63,12 @@ import {
   MAX_FEATURED,
   NEEDS_PUBLISH,
   VISIBILITY_MAP,
-  WEBSITE_NOTICE,
   httpsUrlError,
   localeLabel,
+  plural,
 } from "./constants";
+import { centerPath, websiteOffReason } from "@/lib/help_center/path";
+import { apiPath } from "@/lib/widget/embed";
 import { Gated } from "@/components/internal/shared/gated";
 
 const SAVE_DEBOUNCE_MS = 600;
@@ -85,7 +91,7 @@ export const HELP_CENTER_NAV = [
     items: [
       { key: "general", label: "General", icon: Settings2, desc: "Name, identifier, brand, default and live state." },
       { key: "languages", label: "Languages", icon: Languages, desc: "The languages articles can be translated into." },
-      { key: "domain", label: "Domain", icon: Globe, desc: "A custom domain for the help-center website." },
+      { key: "domain", label: "Website", icon: Globe, desc: "Publish this help center on the web, and its address." },
       {
         key: "visibility",
         label: "Visibility & SEO",
@@ -110,7 +116,7 @@ export const HELP_CENTER_NAV = [
     items: [
       { key: "branding", label: "Branding", icon: Palette, desc: "Logo, colours, font and style." },
       { key: "layout", label: "Layout", icon: LayoutTemplate, desc: "Home page sections, article pages and footer." },
-      { key: "preview", label: "Preview", icon: Eye, desc: "How the help center would look.", ownHeader: true },
+      { key: "preview", label: "Preview", icon: Eye, desc: "How the help center looks.", ownHeader: true },
     ],
   },
   {
@@ -119,8 +125,11 @@ export const HELP_CENTER_NAV = [
   },
 ];
 
-function WebsiteNotice() {
-  return <Notice>{WEBSITE_NOTICE}</Notice>;
+// Where the website-only settings take effect right now.
+function WebsiteNotice({ center }) {
+  const offReason = websiteOffReason(center);
+  if (!offReason) return null;
+  return <Notice>These settings show in Preview and on the help website. {offReason} You can change that under Website.</Notice>;
 }
 
 // SegmentedTabs has no disabled state; read-only greys it out and lets Gated explain why.
@@ -212,7 +221,7 @@ export function OverviewSection({ center, hc }) {
   return (
     <div className="space-y-6">
       <StatGrid stats={stats} />
-      <WebsiteNotice />
+      <WebsiteNotice center={center} />
       <SectionCard title="Summary">
         <SettingsList>
           <SettingRow
@@ -226,12 +235,12 @@ export function OverviewSection({ center, hc }) {
           />
           <SettingRow
             title="Live"
-            description="A help center that isn't live hides its articles from the Messenger."
+            description="A help center that isn't live hides its articles from the Messenger and the website."
             control={<StatusPill status={center.isLive ? "live" : "not_live"} map={HELP_CENTER_STATUS_MAP} />}
           />
           <SettingRow
             title="Visibility"
-            description="Private help centers' articles stay out of the Messenger."
+            description="Private help centers' articles stay out of the Messenger and the website."
             control={<StatusPill status={center.visibility} map={VISIBILITY_MAP} />}
           />
           <SettingRow
@@ -263,7 +272,7 @@ export function GeneralSection({ center, hc, readOnly }) {
             onSave={(name) => hc.updateCenter(center, { name: name.trim() })}
           />
         </Field>
-        <Field label="URL identifier" hint="Used in the help center's address once websites ship.">
+        <Field label="URL identifier" hint="Part of the help center's web address. Old links keep working when it changes.">
           <AutoInput
             value={center.slug}
             disabled={readOnly}
@@ -320,7 +329,7 @@ export function GeneralSection({ center, hc, readOnly }) {
           />
           <SettingRow
             title="Live"
-            description="Not live hides this help center's articles from the Messenger."
+            description="Not live hides this help center's articles from the Messenger and the website."
             control={
               <Gated reason={reason}>
                 <Switch
@@ -396,7 +405,7 @@ export function LanguagesSection({ center, hc, theme, readOnly }) {
         </div>
       </SectionCard>
 
-      <SectionCard title="Header Text" description="Shown on the help-center home page in each language (Preview only).">
+      <SectionCard title="Header Text" description="Shown on the help website's home page in each language.">
         <div className="grid gap-6">
           {center.locales.map((l) => {
             const title = theme.header.title?.[l] ?? "";
@@ -407,7 +416,7 @@ export function LanguagesSection({ center, hc, theme, readOnly }) {
                   label="Header title"
                   hint={
                     title ? null : (
-                      <span className="text-amber-400">Add a title for this language — required once the website ships</span>
+                      <span className="text-amber-400">Without one, the website shows the help center&apos;s name.</span>
                     )
                   }
                 >
@@ -435,48 +444,109 @@ export function LanguagesSection({ center, hc, theme, readOnly }) {
   );
 }
 
-// ---- Domain -------------------------------------------------------------------
+// ---- Website -------------------------------------------------------------------
 
-export function DomainSection({ center, hc, readOnly }) {
+function CopyLinkButton({ value }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        } catch {
+          toast.error("Couldn't copy to clipboard");
+        }
+      }}
+    >
+      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+      {copied ? "Copied" : "Copy link"}
+    </Button>
+  );
+}
+
+export function WebsiteSection({ center, hc, readOnly }) {
+  const offReason = websiteOffReason(center);
+  const address = `${window.location.origin}${apiPath(centerPath(center))}`;
+  const restricted = hc.statsOf(center)
+    .placements.map((p) => hc.articlesById[p.articleId])
+    .filter((a) => a && a.state === "published" && a.audience !== "everyone").length;
+
   return (
     <div className="space-y-6">
-      <WebsiteNotice />
       <SectionCard
-        title="Custom Domain"
-        action={<Badge variant="neutral">Not verified · Not served</Badge>}
+        title="Help Website"
+        description="Puts this help center's published articles on pages anyone can open and link to."
+        action={offReason ? <Badge variant="neutral">Off</Badge> : <Badge variant="success">On</Badge>}
       >
-        <div className="grid gap-5">
-          <Field label="Domain" hint="Hostname only, for example help.acme.com. Unique within this workspace.">
-            <AutoInput
-              value={center.domain}
-              disabled={readOnly}
-              saveOn="blur"
-              placeholder="help.acme.com"
-              className="font-mono"
-              failMessage="This domain can't be used"
-              validate={(v) => (v && !HOSTNAME_RE.test(v.toLowerCase()) ? "Enter a hostname like help.acme.com." : null)}
-              onSave={(domain) => hc.updateCenter(center, { domain: domain.toLowerCase() }, { quiet: true })}
-            />
-          </Field>
-          <div className="overflow-hidden rounded-lg border border-border">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-surface-card text-xs text-text-secondary">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Type</th>
-                  <th className="px-3 py-2 font-medium">Name</th>
-                  <th className="px-3 py-2 font-medium">Value</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="border-t border-border">
-                  <td className="px-3 py-2 font-mono text-foreground">CNAME</td>
-                  <td className="px-3 py-2 font-mono text-foreground">{center.domain || "help.yourcompany.com"}</td>
-                  <td className="px-3 py-2 text-text-secondary">Available when websites ship</td>
-                </tr>
-              </tbody>
-            </table>
+        <SettingsList>
+          <SettingRow
+            title="Publish as a website"
+            description="Published articles in this help center whose audience is Everyone. Drafts and unpublished changes stay private."
+            control={
+              <Gated reason={readOnly ? NEEDS_PUBLISH : null}>
+                <Switch
+                  checked={center.website}
+                  disabled={readOnly}
+                  aria-label="Publish as a website"
+                  onCheckedChange={(website) => hc.mergeCenter(center, { metadata: { website } })}
+                />
+              </Gated>
+            }
+          />
+          <SettingRow
+            title="Address"
+            description={<span className="break-all font-mono">{address}</span>}
+            control={
+              offReason ? null : (
+                <div className="flex items-center gap-2">
+                  <CopyLinkButton value={address} />
+                  <Button asChild variant="outline" size="sm">
+                    <a href={address} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="h-3.5 w-3.5" /> Open
+                    </a>
+                  </Button>
+                </div>
+              )
+            }
+          />
+        </SettingsList>
+        {center.website && offReason ? (
+          <div className="mt-4">
+            <Notice>{offReason} The website stays closed until that changes.</Notice>
           </div>
-        </div>
+        ) : null}
+        {restricted ? (
+          <div className="mt-4">
+            <Notice>
+              {plural(restricted, "published article")} here {restricted === 1 ? "is" : "are"} limited to some customers, so the website leaves{" "}
+              {restricted === 1 ? "it" : "them"} out.
+            </Notice>
+          </div>
+        ) : null}
+      </SectionCard>
+
+      <SectionCard
+        title="Your Own Domain"
+        description="Not available yet. The website uses the address above; a domain saved here is kept for later."
+        action={<Badge variant="neutral">Not available yet</Badge>}
+      >
+        <Field label="Domain" hint="Hostname only, for example help.acme.com. Unique within this workspace.">
+          <AutoInput
+            value={center.domain}
+            disabled={readOnly}
+            saveOn="blur"
+            placeholder="help.acme.com"
+            className="font-mono"
+            failMessage="This domain can't be used"
+            validate={(v) => (v && !HOSTNAME_RE.test(v.toLowerCase()) ? "Enter a hostname like help.acme.com." : null)}
+            onSave={(domain) => hc.updateCenter(center, { domain: domain.toLowerCase() }, { quiet: true })}
+          />
+        </Field>
       </SectionCard>
     </div>
   );
@@ -488,7 +558,7 @@ export function VisibilitySection({ center, hc, readOnly }) {
   const reason = readOnly ? NEEDS_PUBLISH : null;
   return (
     <div className="space-y-6">
-      <WebsiteNotice />
+      <WebsiteNotice center={center} />
       <SectionCard title="Visibility">
         <RadioGroup
           value={center.visibility}
@@ -496,11 +566,11 @@ export function VisibilitySection({ center, hc, readOnly }) {
           onValueChange={(visibility) => hc.updateCenter(center, { visibility }, { rederives: true })}
         >
           {[
-            { value: "public", label: "Public", hint: "Anyone can read it." },
+            { value: "public", label: "Public", hint: "Anyone can read it in the Messenger, and on the website while that is on." },
             {
               value: "private",
               label: "Private",
-              hint: "Only signed-in customers can read it. Its articles stay out of the Messenger.",
+              hint: "Its articles stay out of the Messenger and it has no website. Signing in to read a private help center isn't available yet.",
             },
           ].map((o) => (
             <div key={o.value} className="flex items-start gap-2.5">
@@ -514,7 +584,7 @@ export function VisibilitySection({ center, hc, readOnly }) {
         </RadioGroup>
         {center.visibility === "private" ? (
           <div className="mt-5">
-            <Field label="Login page URL" hint="Where signed-out readers are sent.">
+            <Field label="Login page URL" hint="Saved for later. Nothing uses it yet.">
               <AutoInput
                 value={center.loginUrl}
                 disabled={readOnly}
@@ -532,7 +602,7 @@ export function VisibilitySection({ center, hc, readOnly }) {
         <SettingsList>
           <SettingRow
             title="Let search engines index this help center"
-            description="Adds the robots rules once the website ships."
+            description="Off tells search engines to leave the help website out of their results."
             control={
               <Gated reason={reason}>
                 <Switch
@@ -546,7 +616,7 @@ export function VisibilitySection({ center, hc, readOnly }) {
           />
         </SettingsList>
         <div className="mt-5">
-          <Field label="Google Analytics measurement ID">
+          <Field label="Google Analytics measurement ID" hint="Saved for later. The website doesn't load Google Analytics yet.">
             <AutoInput
               value={center.gaTrackingId}
               disabled={readOnly}
@@ -580,7 +650,7 @@ export function BrandingSection({ center, hc, theme, readOnly }) {
 
   return (
     <div className="space-y-6">
-      <WebsiteNotice />
+      <WebsiteNotice center={center} />
       <SectionCard title="Images">
         <div className="grid gap-5">
           <Field label="Logo URL">
@@ -593,7 +663,7 @@ export function BrandingSection({ center, hc, theme, readOnly }) {
               onSave={(logoUrl) => merge({ header: { logoUrl } })}
             />
           </Field>
-          <Field label="Favicon URL">
+          <Field label="Favicon URL" hint="Saved for later. The website uses the standard icon for now.">
             <AutoInput
               value={theme.faviconUrl}
               disabled={readOnly}
@@ -690,7 +760,7 @@ export function BrandingSection({ center, hc, theme, readOnly }) {
         <SettingsList>
           <SettingRow
             title="Show article authors"
-            description="The author's name and avatar on article pages."
+            description="The author's name on article pages."
             control={
               <Gated reason={reason}>
                 <Switch
@@ -802,7 +872,7 @@ export function LayoutSection({ center, hc, theme, readOnly }) {
 
   return (
     <div className="space-y-6">
-      <WebsiteNotice />
+      <WebsiteNotice center={center} />
       <SectionCard title="Home Page Sections">
         <div className="divide-y divide-border">
           {sections.map((section, i) => (
@@ -1009,7 +1079,7 @@ export function LayoutSection({ center, hc, theme, readOnly }) {
 
       <SectionCard title="Footer">
         <div className="grid gap-5">
-          <Field label="Template">
+          <Field label="Template" hint="The website shows the footer links in one row, whichever you pick.">
             <Gated reason={reason}>
               <SegmentedTabs
                 tabs={[

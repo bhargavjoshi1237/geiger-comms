@@ -57,7 +57,7 @@ export function EmailDeliveryBadge({ channel, status }) {
       </Badge>
     );
   }
-  if (isSending(channel, status)) {
+  if (channel.kind === "messenger" ? channel.emailReplies !== false : isSending(channel, status)) {
     return (
       <Badge variant="success">
         <Radio aria-hidden="true" />
@@ -76,6 +76,16 @@ export function deliverySummary(channel, status) {
   if (channel.status !== "connected") return "This channel is disconnected, so replies are not emailed.";
   if (channel.sendReplies !== true) return "Sending is off, so replies stay in Comms and are not emailed.";
   return `Teammate and workflow replies are emailed to the customer from ${channel.address}.`;
+}
+
+// The Messenger's side of the same question: what happens to a reply when the visitor has gone.
+export function missedReplySummary(channel, status) {
+  if (!status) return "Couldn't check email delivery. Reload to try again.";
+  if (!status.configured) return "Email isn't set up on this deployment, so a visitor who has left won't see your reply until they come back.";
+  if (!status.outboxReady) return "Email delivery isn't installed on this workspace's database yet, so missed replies are not emailed.";
+  if (channel.emailReplies === false) return "Off. A visitor who has left won't see your reply until they come back.";
+  if (status.stalled) return "Replies are waiting, but nothing is sending them. Ask whoever runs this deployment to schedule the email outbox.";
+  return "A reply the visitor hasn't read within a few minutes is emailed to the address they gave, with a link back to the conversation.";
 }
 
 function TestEmailButton({ channel }) {
@@ -159,7 +169,7 @@ export function EmailDeliverySection({ channel, config, onConfig }) {
         {status?.stalled ? (
           <div className="mt-4">
             <Notice icon={AlertTriangle}>
-              {status.stalled === 1 ? "1 reply has" : `${status.stalled} replies have`} waited more than five minutes.
+              {status.stalled === 1 ? "1 reply has" : `${status.stalled} replies have`} waited more than 15 minutes.
               Nothing is draining the email outbox — ask whoever runs this deployment to schedule it.
             </Notice>
           </div>

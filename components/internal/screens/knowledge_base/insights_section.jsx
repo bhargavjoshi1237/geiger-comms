@@ -1,6 +1,6 @@
 "use client";
 
-// Insights (KB spec §9.7): 30-day Messenger views from comms.article_views and, once the Messenger update
+// Insights (KB spec §9.7): 30-day Messenger and help-website views from comms.article_views and, once the Messenger update
 // records them, Helpful / Not helpful reactions.
 
 import { useEffect, useState } from "react";
@@ -111,7 +111,7 @@ export function InsightsSection({ article }) {
     <div className="space-y-6">
       <StatGrid stats={stats} />
 
-      <SectionCard title="Views" description="Times the Messenger opened this article, per day.">
+      <SectionCard title="Views" description="Times this article was opened in the Messenger or on the help website, per day.">
         {insights.views ? (
           <ChartContainer config={CHART_CONFIG} className="h-56 w-full">
             <BarChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
@@ -130,7 +130,7 @@ export function InsightsSection({ article }) {
           </ChartContainer>
         ) : (
           <p className="text-sm text-text-secondary">
-            No views in the last {DAYS} days. Views are counted when the Messenger opens a published article.
+            No views in the last {DAYS} days. Opening a published article in the Messenger or on the help website counts as one.
           </p>
         )}
       </SectionCard>

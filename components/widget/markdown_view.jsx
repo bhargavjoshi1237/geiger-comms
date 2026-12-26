@@ -3,7 +3,7 @@
 // XSS boundary (spec §9): React text nodes only, never dangerouslySetInnerHTML; "message" is a strict subset, "article" the lib/markdown grammar.
 
 import { useMemo } from "react";
-import { parseMarkdown } from "@/lib/markdown/parse";
+import { headingAnchor, parseMarkdown } from "@/lib/markdown/parse";
 
 function renderInline(text, keyPrefix) {
   const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|https?:\/\/[^\s]+)/g;
@@ -91,7 +91,7 @@ function renderArticleInline(nodes, keyPrefix) {
   });
 }
 
-function ArticleMarkdown({ text, className }) {
+function ArticleMarkdown({ text, className, anchors }) {
   const blocks = useMemo(() => parseMarkdown(text), [text]);
 
   return (
@@ -99,12 +99,14 @@ function ArticleMarkdown({ text, className }) {
       {blocks.map((block, bi) => {
         const key = String(bi);
         switch (block.type) {
-          case "heading":
-            return block.level === 2 ? (
-              <h2 key={key}>{renderArticleInline(block.inline, key)}</h2>
-            ) : (
-              <h3 key={key}>{renderArticleInline(block.inline, key)}</h3>
+          case "heading": {
+            const Heading = block.level === 2 ? "h2" : "h3";
+            return (
+              <Heading key={key} id={anchors ? headingAnchor(bi) : undefined}>
+                {renderArticleInline(block.inline, key)}
+              </Heading>
             );
+          }
           case "list": {
             const items = block.items.map((item, li) => (
               <li key={li}>{renderArticleInline(item, `${key}-${li}`)}</li>
@@ -140,9 +142,10 @@ function ArticleMarkdown({ text, className }) {
   );
 }
 
-export function MarkdownView({ text = "", className = "", variant = "message" }) {
+// `anchors` gives article headings the ids headingsOf() lists; a page showing one article turns it on.
+export function MarkdownView({ text = "", className = "", variant = "message", anchors = false }) {
   return variant === "article" ? (
-    <ArticleMarkdown text={text} className={className} />
+    <ArticleMarkdown text={text} className={className} anchors={anchors} />
   ) : (
     <MessageMarkdown text={text} className={className} />
   );

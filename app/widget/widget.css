@@ -3007,6 +3007,13 @@
   box-shadow: none;
 }
 
+/* The page a reply email links to: the same panel, held to a readable width on a wide screen. */
+.gc-widget--page .gc-panel,
+.gc-widget--page .gc-boot {
+  max-width: 720px;
+  margin-inline: auto;
+}
+
 /* Inside the frame the proactive card floats over the panel. */
 .gc-widget--framed .gc-proactive {
   position: absolute;

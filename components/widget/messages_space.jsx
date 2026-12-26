@@ -322,7 +322,8 @@ function ConversationsList({ conversations, failed, unreadMap, config, load, ope
   );
 }
 
-function ThreadScreen({
+// Also the page a reply email links to: no `onNew` means a closed thread is answered in place (which reopens it), and `canAttach` is off there.
+export function ThreadScreen({
   conversationId,
   conversation,
   initialBody,
@@ -337,6 +338,8 @@ function ThreadScreen({
   onNew,
   onSeen,
   onConversationsChanged,
+  onReplied,
+  canAttach = true,
 }) {
   const [state, setState] = useState({ status: "loading", messages: [], hasOlder: false });
   const [reloadKey, setReloadKey] = useState(0);
@@ -430,6 +433,7 @@ function ThreadScreen({
       }));
       if (!saved) setReloadKey((n) => n + 1);
       onConversationsChanged?.();
+      onReplied?.();
     } catch {
       setState((s) => ({ ...s, messages: s.messages.filter((m) => m.id !== optimistic.id) }));
       if (fromComposer) setDraft(trimmed);
@@ -572,7 +576,7 @@ function ThreadScreen({
 
       {sendError ? <Banner tone="warn">{sendError}</Banner> : null}
 
-      {closed ? (
+      {closed && onNew ? (
         <div className="gc-closedfoot">
           <button type="button" className="gc-btn gc-btn--outline gc-btn--block" onClick={onNew}>
             <Plus />
@@ -589,7 +593,7 @@ function ThreadScreen({
           sending={sending}
           uploading={uploading}
           onSend={(text) => send(text)}
-          onAttach={upload}
+          onAttach={canAttach ? upload : undefined}
         />
       )}
     </>

@@ -91,7 +91,7 @@ export function NewHelpCenterDialog({ open, onOpenChange, centers, brands, onCre
           </Field>
           <Field
             label="URL identifier"
-            hint={touched && slugError ? <span className="text-red-400">{slugError}</span> : "Used in the help center's address once websites ship."}
+            hint={touched && slugError ? <span className="text-red-400">{slugError}</span> : "Part of the help center's web address."}
           >
             <Input
               value={slug}

@@ -24,7 +24,7 @@ const ISO_CURSOR = /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:?\d{2})?$/;
 
 export async function GET(request, { params }) {
   if (!isWidgetApiConfigured()) return errorResponse(503, "not_configured");
-  const principal = await requirePrincipal(request);
+  const principal = await requirePrincipal(request, { threadLink: true });
   if (!principal) return errorResponse(401, "invalid_token");
 
   const { id } = await params;
@@ -48,7 +48,7 @@ export async function GET(request, { params }) {
 
 export async function POST(request, { params }) {
   if (!isWidgetApiConfigured()) return errorResponse(503, "not_configured");
-  const principal = await requirePrincipal(request);
+  const principal = await requirePrincipal(request, { threadLink: true });
   if (!principal) return errorResponse(401, "invalid_token");
 
   const { id } = await params;

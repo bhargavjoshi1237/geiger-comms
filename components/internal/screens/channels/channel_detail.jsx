@@ -4,6 +4,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2, MessagesSquare } from "lucide-react";
 
@@ -11,6 +12,7 @@ import { EditorShell } from "@/components/internal/shared/editor_shell";
 import { Button } from "@geiger/ui";
 import { useWorkspaceUrl } from "@/lib/hooks/use-workspace-url";
 import { updateChannel } from "@/lib/supabase/channels";
+import { followPath } from "@/lib/workspace/navigate";
 import {
   CHANNEL_STATUS_MAP,
   configOf,
@@ -44,6 +46,7 @@ export function ChannelDetailScreen({
   onUpdate,
   onDelete,
 }) {
+  const router = useRouter();
   const { section: active, setSection: setActive } = useWorkspaceUrl();
   const [form, setForm] = useState(channel);
   const [saving, setSaving] = useState(false);
@@ -169,7 +172,7 @@ export function ChannelDetailScreen({
         <>
           {conversationsHref ? (
             <Button asChild variant="outline" className={OUTLINE_ACTION}>
-              <Link href={conversationsHref} scroll={false}>
+              <Link href={conversationsHref} scroll={false} onClick={(e) => followPath(e, router, conversationsHref)}>
                 <MessagesSquare className="h-4 w-4" /> View conversations
               </Link>
             </Button>

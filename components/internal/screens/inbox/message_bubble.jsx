@@ -129,6 +129,12 @@ export const MessageBubble = memo(function MessageBubble({
   );
 });
 
+// A missed Messenger reply is emailed within about ten minutes; long past that, saying "soon" would be untrue.
+function waitingLabel(at) {
+  const since = Date.parse(at || "");
+  return Number.isFinite(since) && Date.now() - since > 30 * 60_000 ? "Not emailed yet" : "Emailed soon if they don't read it here";
+}
+
 // Outbound delivery as the sender recorded it; nothing at all when the message carries no delivery record.
 function DeliveryStatus({ delivery }) {
   if (!delivery) return null;
@@ -139,6 +145,14 @@ function DeliveryStatus({ delivery }) {
       <span role="status" title={when} className="inline-flex items-center gap-1 text-xs text-red-400">
         <AlertCircle className="h-3 w-3 shrink-0" />
         {delivery.status === "failed" ? "Failed" : "Delivery uncertain"}: {delivery.error || "no reason given"}
+      </span>
+    );
+  }
+  if (delivery.status === "waiting") {
+    return (
+      <span title={when} className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+        <Clock className="h-3 w-3 shrink-0" />
+        {waitingLabel(delivery.at)}
       </span>
     );
   }

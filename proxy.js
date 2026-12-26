@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-// CSP frame-ancestors for the widget iframe route (spec §10.3): only the app's own allowlisted origins may frame /widget.
+// CSP frame-ancestors for the widget pages. The iframe route (spec §10.3): only the app's own allowlisted origins may frame /widget.
 // Fails closed to 'self' (the workspace preview) for an unknown, revoked or channel-disconnected app, or any lookup error.
 
 const CACHE_MS = 60_000;
@@ -53,6 +53,12 @@ async function allowedOriginsFor(publicId) {
 }
 
 export default async function proxy(request) {
+  // The page a reply email links to is opened on its own, never inside another site.
+  if (request.nextUrl.pathname.startsWith("/widget/conversation")) {
+    const page = NextResponse.next();
+    page.headers.set("content-security-policy", "frame-ancestors 'none'");
+    return page;
+  }
   const appId = new URL(request.url).searchParams.get("appId") || "";
   const origins = await allowedOriginsFor(appId);
   const response = NextResponse.next();
@@ -61,5 +67,5 @@ export default async function proxy(request) {
 }
 
 export const config = {
-  matcher: ["/widget"],
+  matcher: ["/widget", "/widget/conversation"],
 };

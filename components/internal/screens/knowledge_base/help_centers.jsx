@@ -1,12 +1,13 @@
 "use client";
 
-// Help Centers (KB spec §10.2). Comms serves no help-center website yet (§10.1): the default center's live state,
-// visibility, collections and placements drive the Messenger's Help space; everything else shows in Preview only.
+// Help Centers (KB spec §10.2). The default center's live state, visibility, collections and placements drive the Messenger's
+// Help space; any live, public center can also be a website (/help/…) once its Website switch is on.
 
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
+  ExternalLink,
   EyeOff,
   Pencil,
   Plus,
@@ -43,7 +44,10 @@ import {
   VISIBILITY_MAP,
   formatRelative,
   localeLabel,
+  plural,
 } from "./constants";
+import { centerPath, websiteOffReason } from "@/lib/help_center/path";
+import { apiPath } from "@/lib/widget/embed";
 import { useHelpCenters } from "./use_help_centers";
 import { HelpCenterDetailScreen } from "./help_center_detail";
 import { NewHelpCenterDialog } from "./new_help_center_dialog";
@@ -65,7 +69,7 @@ export function HelpCentersScreen() {
     const locales = new Set(hc.centers.flatMap((c) => c.locales));
     const inMessenger = hc.sources.filter((a) => a.visibleInMessenger).length;
     return [
-      { label: "Help centers", value: String(hc.centers.length), footer: "Website not served yet" },
+      { label: "Help centers", value: String(hc.centers.length), footer: plural(hc.centers.filter((c) => !websiteOffReason(c)).length, "website") },
       { label: "Live", value: String(hc.centers.filter((c) => c.isLive).length), footer: "Set live in each center" },
       { label: "Articles in the Messenger", value: String(inMessenger), footer: "From your default help center" },
       { label: "Languages", value: String(locales.size), footer: "Across all help centers" },
@@ -137,7 +141,7 @@ export function HelpCentersScreen() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium text-foreground">{center.name || "Untitled help center"}</span>
             {center.isDefault ? <Badge variant="info">Default</Badge> : null}
-            <Badge variant="neutral">Website not served</Badge>
+            {websiteOffReason(center) ? null : <Badge variant="success">Website</Badge>}
           </div>
           <span className="font-mono text-xs text-text-secondary">{center.domain || center.slug || "—"}</span>
         </div>
@@ -204,6 +208,11 @@ export function HelpCentersScreen() {
           label={`Actions for ${center.name || "help center"}`}
           items={[
             { icon: Pencil, label: hc.canPublish ? "Edit" : "View", onSelect: () => openCenter(center.id) },
+            !websiteOffReason(center) && {
+              icon: ExternalLink,
+              label: "Open website",
+              onSelect: () => window.open(apiPath(centerPath(center)), "_blank", "noopener"),
+            },
             !center.isDefault && {
               icon: Star,
               label: "Set as default",
@@ -264,7 +273,7 @@ export function HelpCentersScreen() {
             <EmptyState
               icon={BookOpen}
               title="No Help Centers Yet"
-              description="A help center groups your articles into collections for the Messenger's Help space."
+              description="A help center groups your articles into collections for the Messenger's Help space and your own help website."
               action={newButton}
             />
           </div>
@@ -277,7 +286,7 @@ export function HelpCentersScreen() {
     <MainScreenWrapper>
       <ScreenHeader
         title="Help Centers"
-        description="Organize published articles into collections. Articles in your default help center appear in the Messenger's Help space while it is live and public."
+        description="Organize published articles into collections. Your default help center feeds the Messenger's Help space while it is live and public, and any of them can be a website."
         actions={newButton}
       />
 

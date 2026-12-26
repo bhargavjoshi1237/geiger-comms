@@ -1,7 +1,7 @@
 "use client";
 
-// Help center Preview (KB spec §10.5): an in-app rendering of the home page and an article page — no website is
-// served yet. The customer's brand colours are user data, applied as inline CSS variables inside this frame only.
+// Help center Preview (KB spec §10.5): an in-app rendering of the home page and an article page, sharing its look with the website
+// (components/help_center). The customer's brand colours are user data, applied as inline CSS variables inside this frame only.
 
 import { useMemo, useState } from "react";
 import { ArrowLeft, Search } from "lucide-react";
@@ -15,6 +15,7 @@ import {
 } from "@geiger/ui";
 import { SegmentedTabs } from "@/components/internal/shared/screen_kit";
 import { MarkdownView } from "@/components/widget/markdown_view";
+import { FONT_STACKS, HELP_CENTER_PROSE, SEARCH_WIDTH, heroBackground, publicTheme, readableOn } from "@/lib/help_center/theme";
 import { safeUrl, IMAGE_SCHEMES } from "@/lib/markdown/parse";
 import { isRtlLocale, localeLabel } from "./constants";
 
@@ -24,45 +25,6 @@ const DEVICES = [
   { label: "Mobile", value: "mobile" },
 ];
 const WIDTHS = { desktop: "100%", tablet: "768px", mobile: "390px" };
-const FONT_STACKS = {
-  Inter: "Inter, ui-sans-serif, system-ui, sans-serif",
-  System: "ui-sans-serif, system-ui, -apple-system, sans-serif",
-  Roboto: "Roboto, ui-sans-serif, system-ui, sans-serif",
-  Lato: "Lato, ui-sans-serif, system-ui, sans-serif",
-  Merriweather: "Merriweather, ui-serif, Georgia, serif",
-};
-
-// Article prose inside the frame takes the customer's colours, never the dashboard's tokens.
-const PREVIEW_PROSE = [
-  "text-sm leading-6",
-  "[&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:font-semibold",
-  "[&_p]:mb-3 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-5",
-  "[&_a]:text-(--hc-action) [&_a]:underline [&_code]:rounded [&_code]:bg-black/5 [&_code]:px-1",
-  "[&_pre]:mb-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-black/5 [&_pre]:p-3",
-  "[&_blockquote]:mb-3 [&_blockquote]:border-l-2 [&_blockquote]:border-(--hc-action) [&_blockquote]:px-3",
-  "[&_hr]:my-5 [&_hr]:opacity-20 [&_img]:my-3 [&_img]:max-w-full [&_img]:rounded-lg",
-].join(" ");
-
-// Dark text on light backgrounds and the reverse, from the customer's hex.
-function readableOn(hex) {
-  const n = Number.parseInt(String(hex).slice(1), 16);
-  if (!Number.isFinite(n)) return "#111827";
-  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-  return lum > 0.6 ? "#111827" : "#f9fafb";
-}
-
-function heroBackground(theme) {
-  const { hero, colors } = theme;
-  const image = safeUrl(hero.imageUrl, IMAGE_SCHEMES);
-  if (hero.background === "image" && image) return `center / cover no-repeat url("${image}")`;
-  if (hero.background === "gradient" && hero.gradientTo) {
-    return `linear-gradient(135deg, ${colors.headerBg}, ${hero.gradientTo})`;
-  }
-  return colors.headerBg;
-}
-
-const SEARCH_WIDTH = { short: "max-w-xs", medium: "max-w-md", long: "max-w-xl" };
-
 export function HelpCenterPreview({ center, hc, theme }) {
   const [device, setDevice] = useState("desktop");
   const [locale, setLocale] = useState(center.defaultLocale);
@@ -125,7 +87,7 @@ export function HelpCenterPreview({ center, hc, theme }) {
         key="hero"
         className="px-6 py-10"
         style={{
-          background: heroBackground(theme),
+          background: heroBackground(publicTheme(center.theme)),
           color: theme.colors.headerText,
           minHeight: `${Math.min(theme.hero.height, 480) * (device === "mobile" ? 0.6 : 1)}px`,
           textAlign: theme.hero.align === "left" ? "left" : "center",
@@ -249,7 +211,7 @@ export function HelpCenterPreview({ center, hc, theme }) {
               ) : null}
               {open.summary ? <p className="mt-3 opacity-70">{open.summary}</p> : null}
               <div className="mt-6">
-                <MarkdownView text={open.body} variant="article" className={PREVIEW_PROSE} />
+                <MarkdownView text={open.body} variant="article" className={HELP_CENTER_PROSE} />
               </div>
             </div>
           ) : (

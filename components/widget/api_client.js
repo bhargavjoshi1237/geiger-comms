@@ -41,6 +41,18 @@ export async function bootWidgetSession({ appId, jwt, anonymousId, parentOrigin 
   return body;
 }
 
+// POST /session/thread: the link in a reply email → { sessionToken, expiresIn, conversation, config } for that one conversation.
+export async function openThreadLink(token) {
+  const res = await fetch(`${BASE}/api/widget/session/thread`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+  const body = await readBody(res);
+  if (!res.ok) throw new ApiError(res.status, body?.error);
+  return body;
+}
+
 // Expiry (ms, local clock) from the advertised TTL when present, else from the JWT's own exp claim.
 function expiryOf(tokens) {
   const seconds = Number(tokens?.expiresIn);
