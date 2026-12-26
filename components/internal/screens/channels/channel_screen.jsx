@@ -43,6 +43,7 @@ import {
 import FilterDropdown from "@/components/internal/screens/overview/filter_dropdown";
 import { useOptionalProject } from "@/context/project-context";
 import { useWorkspaceUrl } from "@/lib/hooks/use-workspace-url";
+import { openPath } from "@/lib/workspace/navigate";
 import { tabToSlug } from "@/lib/workspace/tabs";
 import {
   countConversationsByChannel,
@@ -158,7 +159,7 @@ export function ChannelScreen({ kind }) {
 
   const viewConversations = (channel) => {
     const href = conversationsHref(projectId, channel.id);
-    if (href) router.push(href, { scroll: false });
+    if (href) openPath(router, href);
   };
 
   // Resolves true once persisted so the connect dialog can close; false keeps it open.

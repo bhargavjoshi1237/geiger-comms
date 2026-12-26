@@ -4,6 +4,7 @@
 // Inline from lg up; below lg the shell shows ContactDetails in a sheet opened from the thread header (spec §4.2).
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Avatar,
   AvatarFallback,
@@ -23,6 +24,7 @@ import {
   TooltipTrigger,
 } from "@geiger/ui";
 import { CircleDot, ExternalLink, Plus, Ticket as TicketIcon, User, UserMinus, UserPlus } from "lucide-react";
+import { followPath } from "@/lib/workspace/navigate";
 import { tabToSlug } from "@/lib/workspace/tabs";
 import { cn } from "@/lib/utils";
 import { TagPicker } from "./tag_picker";
@@ -74,6 +76,7 @@ export function ContactDetails({
   onCreateTag,
   onCreateTicket,
 }) {
+  const router = useRouter();
   const profileHref = personHref(projectId, conversation.contactId);
   const applied = conversation.tags || [];
   const status = CONVERSATION_STATUS_MAP[conversation.status] || CONVERSATION_STATUS_MAP.Open;
@@ -127,7 +130,7 @@ export function ContactDetails({
         </div>
         {profileHref ? (
           <Button asChild variant="ghost" size="icon-sm" className="size-7 shrink-0">
-            <Link href={profileHref} aria-label={`Open ${contactLabel(conversation)}'s profile`} title="Open profile">
+            <Link href={profileHref} onClick={(e) => followPath(e, router, profileHref)} aria-label={`Open ${contactLabel(conversation)}'s profile`} title="Open profile">
               <ExternalLink />
             </Link>
           </Button>

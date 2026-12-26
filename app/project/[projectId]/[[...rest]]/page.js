@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect } from "react";
+import React, { Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { SidebarProvider, SidebarInset } from "@geiger/ui";
 import { AppSidebar } from "@/components/internal/sidebar/sidebar";
@@ -37,8 +37,9 @@ function ScreenArea({ tab }) {
   if (projects.length === 0) return <NoProjectState />;
   if (!project) return <LoadingArea />;
 
+  // Keyed by tab too: tabs change without a new page, and some share a screen.
   return (
-    <div key={project.id} className="h-full">
+    <div key={`${project.id}/${tab}`} className="h-full">
       <ActiveScreen tab={tab} />
     </div>
   );
@@ -48,6 +49,12 @@ function WorkspaceContent() {
   // The active tab lives in the URL (path) so a refresh keeps the user in place.
   const { tab: currentTab, setTab: setCurrentTab } = useWorkspaceUrl();
   const { project } = useProject();
+  const mainRef = useRef(null);
+
+  // The scroll area outlives the screens in it, so each tab starts from the top.
+  useLayoutEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [project?.id, currentTab]);
 
   return (
     <div className="flex flex-col h-[100dvh] w-full bg-background text-foreground font-sans overflow-hidden selection:bg-surface-strong">
@@ -64,6 +71,7 @@ function WorkspaceContent() {
             {/* Full-bleed screens (the three-pane inbox) own their scrolling
                 and drop the padded, outer-scrolling container (spec §4.1). */}
             <main
+              ref={mainRef}
               className={cn(
                 "flex-1 relative z-10 w-full min-w-0",
                 isFullBleed(currentTab)

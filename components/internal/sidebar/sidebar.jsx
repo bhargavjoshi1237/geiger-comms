@@ -52,7 +52,13 @@ export function AppSidebar({
   activeTab = "Overview",
   onTabChange = () => {},
 }) {
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, setOpenMobile } = useSidebar();
+
+  // The frame stays mounted between tabs, so the phone menu has to be closed here.
+  const openTab = (title) => {
+    setOpenMobile(false);
+    onTabChange(title);
+  };
   const [expandedItems, setExpandedItems] = React.useState({});
 
   // Role-granted sections (via the RBAC provider), minus the ones this user
@@ -100,7 +106,7 @@ export function AppSidebar({
                   onToggle={() => toggleExpand(item.title)}
                   activeSubTab={activeTab}
                   onClick={(subTitle) =>
-                    onTabChange(
+                    openTab(
                       typeof subTitle === "string" ? subTitle : item.title,
                     )
                   }

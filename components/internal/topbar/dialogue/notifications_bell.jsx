@@ -9,6 +9,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/comms";
 import { clearConversationAlert } from "@/lib/notifications/client";
 import { APP_MOUNT, conversationKey } from "@/lib/notifications/types";
 import { useWorkspaceUrl } from "@/lib/hooks/use-workspace-url";
+import { openPath } from "@/lib/workspace/navigate";
 
 function reportError(error, scope) {
   if (scope !== "realtime") toast.error(error.message);
@@ -29,7 +30,7 @@ export function NotificationsBell() {
 
   // Links inside Comms stay client-side; other suite apps load through the shared origin.
   const navigate = (url) => {
-    if (url === APP_MOUNT || url.startsWith(`${APP_MOUNT}/`)) router.push(url.slice(APP_MOUNT.length) || "/");
+    if (url === APP_MOUNT || url.startsWith(`${APP_MOUNT}/`)) openPath(router, url.slice(APP_MOUNT.length) || "/");
     else defaultNavigate(url);
   };
 
