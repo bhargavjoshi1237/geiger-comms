@@ -123,6 +123,7 @@ export function useHelpCenters() {
         isDefault,
         isLive,
         loginUrl: "",
+        website: false,
         indexing: true,
         gaTrackingId: "",
         createdAt: new Date().toISOString(),

@@ -4,7 +4,7 @@
 // screen keys this by center id and owns the delete dialog.
 
 import { useMemo } from "react";
-import { Eye, Star } from "lucide-react";
+import { ExternalLink, Eye, Star } from "lucide-react";
 import { Badge, Button, Tooltip, TooltipContent, TooltipTrigger } from "@geiger/ui";
 import { EditorShell } from "@/components/internal/shared/editor_shell";
 import { StatusPill } from "@/components/internal/shared/screen_kit";
@@ -14,17 +14,19 @@ import { HELP_CENTER_STATUS_MAP, NEEDS_PUBLISH, VISIBILITY_MAP, formatRelative, 
 import {
   AdvancedSection,
   BrandingSection,
-  DomainSection,
   GeneralSection,
   HELP_CENTER_NAV,
   LanguagesSection,
   LayoutSection,
   OverviewSection,
   VisibilitySection,
+  WebsiteSection,
 } from "./help_center_sections";
 import { CollectionsSection } from "./collections_section";
 import { HelpCenterPreview } from "./help_center_preview";
 import { Gated } from "@/components/internal/shared/gated";
+import { centerPath, websiteOffReason } from "@/lib/help_center/path";
+import { apiPath } from "@/lib/widget/embed";
 
 const OUTLINE_ACTION =
   "border-border bg-transparent text-muted-foreground hover:bg-surface-active hover:text-foreground";
@@ -33,7 +35,7 @@ const SECTIONS = {
   overview: OverviewSection,
   general: GeneralSection,
   languages: LanguagesSection,
-  domain: DomainSection,
+  domain: WebsiteSection,
   visibility: VisibilitySection,
   content: CollectionsSection,
   branding: BrandingSection,
@@ -46,6 +48,7 @@ export function HelpCenterDetailScreen({ center, hc, onBack, onDelete }) {
   const { section, setSection } = useWorkspaceUrl();
   const theme = useMemo(() => themeOf(center), [center]);
   const readOnly = !hc.canPublish;
+  const offReason = websiteOffReason(center);
 
   const meta = [
     center.domain || center.slug || null,
@@ -77,7 +80,7 @@ export function HelpCenterDetailScreen({ center, hc, onBack, onDelete }) {
               </TooltipContent>
             </Tooltip>
           )}
-          <Badge variant="neutral">Website not served</Badge>
+          {offReason ? <Badge variant="neutral">Website off</Badge> : <Badge variant="success">Website</Badge>}
           <StatusPill status={center.visibility} map={VISIBILITY_MAP} />
         </>
       }
@@ -94,6 +97,13 @@ export function HelpCenterDetailScreen({ center, hc, onBack, onDelete }) {
           <Button variant="outline" className={OUTLINE_ACTION} onClick={() => setSection("preview")}>
             <Eye className="h-4 w-4" /> Preview
           </Button>
+          {offReason ? null : (
+            <Button asChild variant="outline" className={OUTLINE_ACTION}>
+              <a href={apiPath(centerPath(center))} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-4 w-4" /> Open website
+              </a>
+            </Button>
+          )}
         </>
       }
       beforeBody={

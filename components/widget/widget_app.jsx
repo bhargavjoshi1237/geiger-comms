@@ -3,7 +3,7 @@
 // The iframe app root (spec §9): handshake → boot → ready, the in-memory session (§4.1), spaces routing, unread counts and realtime (§6).
 // Tokens live in memory only. The tab bar belongs to the panel, so a sub-screen (thread, article, composer) hides it.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { LogoLoading } from "@geiger/ui/logo-loading";
 import { formatBackAt, normalizePresence } from "@/lib/widget/presence";
@@ -137,6 +137,30 @@ async function startSession(payload, parentOrigin) {
   }
 }
 
+// The panel carries its own token set; follow the document's theme so it never sits dark inside a light page.
+export function useDocumentTheme() {
+  const [theme, setTheme] = useState("dark");
+  useEffect(() => {
+    const root = document.documentElement;
+    const read = () => setTheme(root.classList.contains("dark") ? "dark" : "light");
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+  return theme;
+}
+
+function subscribeTab(onChange) {
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
+
+// Whether this browser tab is the one on screen; a reply that lands in a background tab has not been read.
+export function useTabVisible() {
+  return useSyncExternalStore(subscribeTab, () => document.visibilityState === "visible", () => true);
+}
+
 export function WidgetApp() {
   const searchParams = useSearchParams();
   const expectedParentOrigin = searchParams.get("parentOrigin") || "";
@@ -161,7 +185,8 @@ export function WidgetApp() {
   const [syncTick, setSyncTick] = useState(0);
   const [probeTick, setProbeTick] = useState(0);
   const [content, setContent] = useState(EMPTY_CONTENT);
-  const [theme, setTheme] = useState("dark");
+  const theme = useDocumentTheme();
+  const tabOnScreen = useTabVisible();
 
   const bridgeRef = useRef(null);
   const apiRef = useRef(null);
@@ -185,16 +210,6 @@ export function WidgetApp() {
   const returningSentRef = useRef(false); // the loader already knows this browser has conversations
   // Latest callbacks for long-lived listeners (bridge, timers, realtime, API client).
   const handlersRef = useRef({});
-
-  // The panel carries its own token set; follow the document's theme so it never sits dark inside a light page.
-  useEffect(() => {
-    const root = document.documentElement;
-    const read = () => setTheme(root.classList.contains("dark") ? "dark" : "light");
-    read();
-    const observer = new MutationObserver(read);
-    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
-    return () => observer.disconnect();
-  }, []);
 
   const config = useMemo(
     () => ({ ...baseConfig, teamOnline: presence.teamOnline, backAt: formatBackAt(presence.backAt) }),
@@ -648,8 +663,8 @@ export function WidgetApp() {
 
   useEffect(() => {
     openIdRef.current = openConversationId;
-    visibleRef.current = visible;
-  }, [openConversationId, visible]);
+    visibleRef.current = visible && tabOnScreen;
+  }, [openConversationId, visible, tabOnScreen]);
 
   useEffect(() => {
     if (phase !== "ready") return;
@@ -751,7 +766,7 @@ export function WidgetApp() {
     route: viewRoute,
     navigate: setRoute,
     postToHost,
-    visible,
+    visible: visible && tabOnScreen,
     sessionKey: epoch,
     syncTick,
     content,
@@ -834,10 +849,10 @@ export function accentVars(hex, theme) {
   };
 }
 
-// The token scope and the frame the loader's iframe fills.
-function Shell({ theme, accent, children }) {
+// The token scope and the frame the loader's iframe fills; `page` is the same panel as a page of its own.
+export function Shell({ theme, accent, page = false, children }) {
   return (
-    <div className="gc-widget gc-widget--framed" data-theme={theme} style={accentVars(accent, theme)}>
+    <div className={`gc-widget gc-widget--framed${page ? " gc-widget--page" : ""}`} data-theme={theme} style={accentVars(accent, theme)}>
       <div className="gc-root">{children}</div>
     </div>
   );

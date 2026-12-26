@@ -191,7 +191,7 @@ export function ChannelConfigForm({ meta, config = {}, errors = [], onChange }) 
               key={field.key}
               title={field.label}
               description={field.hint}
-              checked={config[field.key] === true}
+              checked={(config[field.key] ?? field.defaultValue) === true}
               onCheckedChange={set(field.key)}
             />
           ))}

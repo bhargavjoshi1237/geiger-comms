@@ -181,6 +181,7 @@ const systemRoles = [
       "comms.knowledge_base.view",
       "comms.conversation.reply",
       "comms.conversation.assign",
+      "comms.conversation.close",
     ],
     sort: 3,
   }),

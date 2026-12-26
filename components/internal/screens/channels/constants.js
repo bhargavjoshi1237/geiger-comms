@@ -16,7 +16,7 @@ export const CHANNEL_STATUS_MAP = {
   error: { label: "Error", variant: "danger", dotClass: "bg-red-400" },
 };
 
-// Field types: text | textarea | select | switch | color | accounts; `required` gates every save; `section` moves a field into that editor section.
+// Field types: text | textarea | select | switch | color | accounts; `required` gates every save; `defaultValue` is a switch's state until it is first set; `section` moves a field into that editor section.
 const ACCOUNT_NETWORKS = [
   { value: "instagram", label: "Instagram" },
   { value: "facebook", label: "Facebook" },
@@ -66,6 +66,13 @@ export const CHANNEL_KIND_META = {
       },
       { key: "showAvatars", label: "Show avatars", type: "switch" },
       { key: "officeHoursNote", label: "Office-hours note", type: "textarea", placeholder: "We usually reply within a few hours." },
+      {
+        key: "emailReplies",
+        label: "Email replies to visitors who have left",
+        type: "switch",
+        defaultValue: true, // comms.email_outbox_enqueue() reads a missing key as on
+        hint: "If a visitor gave an email address and hasn't read your reply within a few minutes, they get it by email with a link back to the conversation.",
+      },
     ],
     summary: (config) => config?.greeting || "",
   },

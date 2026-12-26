@@ -32,6 +32,7 @@ import {
   EmailDeliveryBadge,
   EmailDeliverySection,
   deliverySummary,
+  missedReplySummary,
   useEmailStatus,
 } from "./email_delivery";
 import { InstallSection } from "./install_section";
@@ -139,6 +140,17 @@ function ConnectionRow({ channel, meta }) {
   );
 }
 
+function MissedRepliesRow({ channel }) {
+  const { status, loading } = useEmailStatus(channel.projectId);
+  return (
+    <SettingRow
+      title="Replies by email"
+      description={loading ? "Checking email delivery…" : missedReplySummary(channel, status)}
+      control={loading ? null : <EmailDeliveryBadge channel={channel} status={status} />}
+    />
+  );
+}
+
 function OverviewSection({ channel, meta, conversationCount }) {
   const stats = [
     { label: "Conversations", value: String(conversationCount ?? 0), hint: "Linked to this channel" },
@@ -158,6 +170,7 @@ function OverviewSection({ channel, meta, conversationCount }) {
             control={<StatusPill status={channel.status} map={CHANNEL_STATUS_MAP} />}
           />
           <ConnectionRow channel={channel} meta={meta} />
+          {isMessenger(channel) ? <MissedRepliesRow channel={channel} /> : null}
         </SettingsList>
       </SectionCard>
     </div>

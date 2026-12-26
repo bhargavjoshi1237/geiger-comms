@@ -4,12 +4,13 @@ import { canInProject, workspaceSession } from "@/lib/widget/workspace_auth";
 import { isEmailConfigured } from "@/lib/email/client";
 
 // GET /api/email/status?projectId=… — what email can actually do for this project right now (needs comms.channels.view):
-// { configured: the suite email API key is set, outboxReady: the outbox migration is live, stalled: replies queued > 5 min }.
+// { configured: the suite email API key is set, outboxReady: the outbox migration is live, stalled: replies queued > 15 min }.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const CHANNELS_VIEW = "comms.channels.view";
-const STALL_MS = 5 * 60_000;
+// A Messenger reply waits up to ten minutes on purpose (comms.messenger_email_claim), so only longer than that is a stall.
+const STALL_MS = 15 * 60_000;
 
 export async function GET(request) {
   const session = await workspaceSession();

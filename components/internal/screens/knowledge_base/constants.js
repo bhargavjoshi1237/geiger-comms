@@ -221,10 +221,6 @@ export const VISIBILITY_MAP = {
   private: { label: "Private", variant: "warning", dot: false },
 };
 
-// The §10.1 honesty notice: no help-center website is served in this tranche.
-export const WEBSITE_NOTICE =
-  "Comms doesn't serve help-center websites yet. These settings are saved and shown in Preview; the default help center's collections and articles already power the Messenger's Help space.";
-
 export const HELP_CENTER_SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 export const HOSTNAME_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 export const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;

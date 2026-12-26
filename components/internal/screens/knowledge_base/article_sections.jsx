@@ -80,7 +80,7 @@ export const ARTICLE_NAV = [
         key: "insights",
         label: "Insights",
         icon: BarChart3,
-        desc: "How often the Messenger shows this article, over the last 30 days.",
+        desc: "How often this article is opened, in the Messenger and on the help website, over the last 30 days.",
       },
       {
         key: "history",
